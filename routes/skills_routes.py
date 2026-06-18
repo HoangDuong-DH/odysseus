@@ -1266,7 +1266,23 @@ def setup_skills_routes(skills_manager: SkillsManager) -> APIRouter:
             raise HTTPException(500, "Skill import failed") from e
 
         _fire_skill_added(user)
-        return {"ok": True, "skill": entry, "files": len(files)}
+
+        # Opt-in security gate: a skill pulled from a URL is untrusted, so when
+        # ODYSSEUS_SKILLSPECTOR_AUTOSCAN is enabled we run SkillSpector on it and
+        # attach the risk verdict to the response. Best-effort: never blocks or
+        # fails the import.
+        security = None
+        import os as _os
+        if str(_os.getenv("ODYSSEUS_SKILLSPECTOR_AUTOSCAN", "")).strip().lower() in ("1", "true", "yes", "on"):
+            try:
+                from services.security import get_skillspector_service
+                security = await get_skillspector_service().scan_skill(
+                    skills_manager, entry.get("name"), owner=user
+                )
+            except Exception:
+                logger.debug("auto-scan after skill import failed", exc_info=True)
+
+        return {"ok": True, "skill": entry, "files": len(files), "security": security}
 
     @router.post("/add")
     async def add_skill(request: Request, body: SkillAddRequest):

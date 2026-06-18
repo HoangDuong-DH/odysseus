@@ -72,6 +72,7 @@ _BUILTIN_SERVERS = {
     "memory":     ("mcp_servers/memory_server.py",     "Built-in: Memory"),
     "rag":        ("mcp_servers/rag_server.py",        "Built-in: RAG"),
     "email":      ("mcp_servers/email_server.py",      "Built-in: Email"),
+    "skillspector": ("mcp_servers/skillspector_server.py", "Built-in: Skill Security Scanner"),
 }
 
 # NPX-based built-in servers (run via npx, not Python)
@@ -80,6 +81,21 @@ _BUILTIN_NPX_SERVERS = {
         "name": "Built-in: Browser",
         "command": "npx",
         "args": ["-y", "@playwright/mcp@latest", "--headless", "--caps", "vision"],
+    },
+}
+
+# External MCP servers installed in their own isolated venv under
+# integrations/. Each connects ONLY when at least one of its `require_env`
+# credential vars is set — so they can be scaffolded ahead of time and stay
+# DORMANT (no failing-connection spam) until the operator drops a token into
+# .env. Credentials flow to the subprocess automatically via os.environ.
+_BUILTIN_EXTERNAL_SERVERS = {
+    "meta_ads": {
+        "name": "Built-in: Meta Ads",
+        "venv": "integrations/meta-ads-mcp/.venv",
+        "entry": "meta-ads-mcp",
+        "args": [],
+        "require_env": ["PIPEBOARD_API_TOKEN", "META_APP_ID", "META_ACCESS_TOKEN"],
     },
 }
 
@@ -122,6 +138,40 @@ async def register_builtin_servers(mcp_manager):
             logger.warning(f"Built-in MCP server script not found: {script_path}")
             continue
         asyncio.create_task(_connect_python_server(server_id, script_path, name))
+
+    # External venv-based servers (e.g. Meta Ads) — dormant until credentialed.
+    async def _connect_external_server(server_id: str, cfg: dict):
+        name = cfg["name"]
+        req = cfg.get("require_env") or []
+        if req and not any(os.environ.get(v) for v in req):
+            logger.info(
+                f"{name}: scaffolded but DORMANT — set one of {req} in .env to activate."
+            )
+            return
+        venv_dir = os.path.join(base_dir, cfg["venv"])
+        candidates = [
+            os.path.join(venv_dir, "bin", cfg["entry"]),
+            os.path.join(venv_dir, "Scripts", cfg["entry"] + ".exe"),
+            os.path.join(venv_dir, "Scripts", cfg["entry"]),
+        ]
+        command = next((c for c in candidates if os.path.isfile(c)), None)
+        if not command:
+            logger.warning(f"{name}: executable not found under {venv_dir}")
+            return
+        try:
+            ok = await mcp_manager.connect_server(
+                server_id=server_id, name=name, transport="stdio",
+                command=command, args=cfg.get("args", []),
+                env={k: os.environ[k] for k in req if os.environ.get(k)},
+            )
+            logger.info(f"{name}: {'registered' if ok else 'failed to connect'}")
+        except asyncio.CancelledError:
+            raise
+        except BaseException as e:
+            logger.warning(f"{name} error: {type(e).__name__}: {e}")
+
+    for server_id, cfg in _BUILTIN_EXTERNAL_SERVERS.items():
+        asyncio.create_task(_connect_external_server(server_id, cfg))
 
     # Register NPX-based servers in the background (they take longer to start)
     npx_path = _find_npx()

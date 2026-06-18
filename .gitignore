@@ -90,3 +90,7 @@ compound.config.json
 *.error.log
 _scratch/
 /odysseus/
+
+# Backup files created during integration work
+*.bak.*
+.skillspector_backup_*/

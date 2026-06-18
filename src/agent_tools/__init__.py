@@ -22,6 +22,7 @@ from .subprocess_tools import BashTool, PythonTool
 from .web_tools import WebSearchTool, WebFetchTool
 from .filesystem_tools import ReadFileTool, WriteFileTool, EditFileTool, LsTool, GlobTool, GrepTool
 from .document_tools import CreateDocumentTool, UpdateDocumentTool, EditDocumentTool, SuggestDocumentTool, ManageDocumentTool
+from .security_tools import SkillScanTool
 
 TOOL_HANDLERS = {
     "bash": BashTool().execute,
@@ -39,6 +40,7 @@ TOOL_HANDLERS = {
     "edit_document": EditDocumentTool().execute,
     "suggest_document": SuggestDocumentTool().execute,
     "manage_documents": ManageDocumentTool().execute,
+    "scan_skill_security": SkillScanTool().execute,
 }
 
 # ---------------------------------------------------------------------------
@@ -53,7 +55,7 @@ PYTHON_TIMEOUT = 30
 TOOL_TAGS = {"bash", "python", "web_search", "web_fetch", "read_file", "write_file", "edit_file",
              "grep", "glob", "ls",
              "create_document", "update_document", "edit_document",
-             "search_chats",
+             "search_chats", "scan_skill_security",
              "chat_with_model", "create_session", "list_sessions",
              "send_to_session",
              "pipeline",

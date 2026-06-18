@@ -569,6 +569,14 @@ app.include_router(memory_router)
 from routes.skills_routes import setup_skills_routes
 app.include_router(setup_skills_routes(skills_manager))
 
+# Security — SkillSpector scanner for skills/bundles
+from routes.security_routes import setup_security_routes
+app.include_router(setup_security_routes(skills_manager))
+
+# Ads monitoring dashboard (Meta Ads KPIs per brand)
+from routes.ads_dashboard_routes import setup_ads_dashboard_routes
+app.include_router(setup_ads_dashboard_routes())
+
 # Chat
 from routes.chat_routes import setup_chat_routes
 app.include_router(setup_chat_routes(
