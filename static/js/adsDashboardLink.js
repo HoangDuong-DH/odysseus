@@ -23,7 +23,10 @@
       + '<line x1="6" y1="20" x2="6" y2="16"/></svg>'
       + '<span class="grow" style="position:relative;left:-1px;">Ads Dashboard</span>';
     el.addEventListener('click', function () {
-      window.open('/ads-dashboard', '_blank', 'noopener');
+      // Native panel (modal) is the primary UI; fall back to the standalone
+      // page only if ads.js hasn't loaded for some reason.
+      if (typeof window.openAdsPanel === 'function') window.openAdsPanel();
+      else window.open('/ads-dashboard', '_blank', 'noopener');
     });
     anchor.parentNode.insertBefore(el, anchor.nextSibling);
     return true;
